@@ -1,13 +1,66 @@
 import React, { useState, useEffect, useRef } from "react";
+import { Navigation, MapPin, Hourglass, LogOut, Send } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import { getAnonUserId } from "../utils/anonUser";
+import "../Components/Chat.css";
 
-const Chats = ({ socket, username, roomId }) => {
+const TTL = 2 * 60 * 60 * 1000; // messages live for 2h
+const AVATAR_COLORS = [
+  "#cfc9ad",
+  "#e4c3b4",
+  "#c3d0dc",
+  "#d8cdb1",
+  "#c9c3d6",
+  "#c4d3c1",
+];
+
+/* ---------- small display helpers (no logic impact) ---------- */
+const colorFor = (name = "") =>
+  AVATAR_COLORS[
+    [...name].reduce((s, c) => s + c.charCodeAt(0), 0) % AVATAR_COLORS.length
+  ];
+const initial = (name = "?") => name.trim().slice(0, 1).toUpperCase();
+const fmtTime = (ts) =>
+  new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const minsLeft = (expiresAt, now) =>
+  Math.max(0, Math.round((expiresAt - now) / 60000));
+const fmtLeft = (mins) =>
+  mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+const dayLabel = (ts) => {
+  const d = new Date(ts);
+  const today = new Date();
+  const yest = new Date(Date.now() - 864e5);
+  if (d.toDateString() === today.toDateString())
+    return "Today • Proximity radar active";
+  if (d.toDateString() === yest.toDateString()) return "Yesterday";
+  return d.toLocaleDateString([], {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+  });
+};
+
+const Chats = ({
+  socket,
+  username,
+  roomId,
+  roomName, // optional
+  location = "Nearby", // optional
+  distance, // optional, in km
+  expiresAt, // optional, timestamp in ms
+  onLeave, // optional
+}) => {
   const [currentMessage, setcurrentMessage] = useState("");
   const [messageList, setmessageList] = useState([]);
   const bottomRef = useRef(null);
   const [onlineCount, setOnlineCount] = useState(0);
   const [typingUser, setTypingUser] = useState("");
+
+  // UI-only state
+  const [now, setNow] = useState(Date.now());
+  const [unreadId, setUnreadId] = useState(null);
+  const scrollRef = useRef(null);
+  const nearBottom = useRef(true);
 
   const typingTimeoutRef = useRef(null);
 
@@ -29,7 +82,11 @@ const Chats = ({ socket, username, roomId }) => {
 
       await socket.emit("send_message", messageData);
 
-      setmessageList((list) => [...list, messageData]);
+      nearBottom.current = true;
+      setmessageList((list) => [
+        ...list,
+        { ...messageData, ts: Date.now(), expiresAt: Date.now() + TTL },
+      ]);
 
       setcurrentMessage("");
     }
@@ -61,6 +118,10 @@ const Chats = ({ socket, username, roomId }) => {
           ":" +
           new Date(msg.created_at).getMinutes(),
         user_id: msg.user_id,
+        ts: new Date(msg.created_at).getTime(),
+        expiresAt: msg.expires_at
+          ? new Date(msg.expires_at).getTime()
+          : new Date(msg.created_at).getTime() + TTL,
       }));
 
       setmessageList(formatted);
@@ -96,7 +157,11 @@ const Chats = ({ socket, username, roomId }) => {
 
   useEffect(() => {
     const handler = (data) => {
-      setmessageList((list) => [...list, data]);
+      setmessageList((list) => [
+        ...list,
+        { ...data, ts: Date.now(), expiresAt: Date.now() + TTL },
+      ]);
+      if (!nearBottom.current) setUnreadId((u) => u ?? data.id);
     };
 
     socket.on("received_message", handler);
@@ -106,71 +171,218 @@ const Chats = ({ socket, username, roomId }) => {
     };
   }, [socket]);
 
+  // Keep the room expiry countdown fresh
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messageList]);
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+
+  // scroll to newest message (only if already at the bottom, or I just sent)
+  useEffect(() => {
+    if (nearBottom.current) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messageList, typingUser]);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    if (nearBottom.current && unreadId) setUnreadId(null);
+  };
+
+  const leave = () => (onLeave ? onLeave() : window.location.reload());
+
+  /* ---------- derived ---------- */
+  const names = [...new Set(messageList.map((m) => m.author))].slice(0, 4);
+  const oldest = messageList.length
+    ? Math.min(...messageList.map((m) => m.expiresAt || Infinity))
+    : Infinity;
+  const roomExpires = expiresAt || (oldest === Infinity ? now + TTL : oldest);
+  const roomLeft = minsLeft(roomExpires, now);
+  const unreadIndex = unreadId
+    ? messageList.findIndex((m) => m.id === unreadId)
+    : -1;
+  const title = roomName || `Room ${String(roomId || "").slice(0, 6)}`;
+  const distLabel =
+    typeof distance === "number" ? `${distance.toFixed(1)} km` : null;
+
+  let lastDay = null;
 
   return (
-    <div className="chat-window">
-      <div className="chat-header">
-        <div className="header-top">
-          <p>Live Chat • {onlineCount} online</p>
-        </div>
-
-        {typingUser && (
-          <div className="typing-indicator">{typingUser} is typing...</div>
-        )}
-      </div>
-
-      <div className="chat-body">
-        <div className="message-container">
-          {messageList.map((messageContent) => {
-            // messageContent we'll get this from backend
-            return (
-              <div
-                className="message"
-                key={messageContent.id}
-                id={userId === messageContent.user_id ? "you" : "other"}
-              >
-                <div>
-                  <div className="message-content">
-                    <p>{messageContent.message}</p>
-                  </div>
-                  <div className="message-meta">
-                    <p>
-                      {messageContent.author} • {messageContent.time}
-                    </p>
-                  </div>
-                </div>
+    <div className="ch">
+      <div className="ch-shell">
+        {/* ================= ROOM BAR ================= */}
+        <header className="ch-room">
+          <div className="ch-room-l">
+            <span className="ch-room-icon">
+              <Navigation size={15} />
+            </span>
+            <div className="ch-room-text">
+              <div className="ch-room-title">
+                <h1>{title}</h1>
+                <span className="ch-live">
+                  <i /> LIVE
+                </span>
               </div>
-            );
-          })}
-          <div ref={bottomRef} />
-        </div>
+              <span className="ch-loc">
+                <MapPin size={11} /> {location}
+                {distLabel && ` • ~${distLabel} away`}
+              </span>
+            </div>
+          </div>
+
+          <div className="ch-room-r">
+            <span className="ch-people">
+              <span className="ch-stack">
+                {names.map((n) => (
+                  <b key={n} style={{ background: colorFor(n) }}>
+                    {initial(n)}
+                  </b>
+                ))}
+              </span>
+              <em>{onlineCount} strangers nearby</em>
+            </span>
+            <span className="ch-expires">
+              <Hourglass size={12} /> Expires in <b>{fmtLeft(roomLeft)}</b>
+            </span>
+            <button className="ch-leave" onClick={leave}>
+              <LogOut size={13} /> Leave
+            </button>
+          </div>
+        </header>
+
+        {/* ================= CONVERSATION ================= */}
+        <main className="ch-scroll" ref={scrollRef} onScroll={onScroll}>
+          <div className="ch-thread">
+            {messageList.length === 0 && (
+              <div className="ch-empty">
+                <h3>It’s quiet in here</h3>
+                <p>Say something kind. You’re a ghost until you speak.</p>
+              </div>
+            )}
+
+            {messageList.map((m, i) => {
+              const mine = userId === m.user_id;
+              const day = m.ts ? new Date(m.ts).toDateString() : null;
+              const showDay = day && day !== lastDay;
+              if (day) lastDay = day;
+              return (
+                <React.Fragment key={m.id}>
+                  {showDay && (
+                    <div className="ch-sep">
+                      <span>{dayLabel(m.ts)}</span>
+                    </div>
+                  )}
+                  {i === unreadIndex && (
+                    <div className="ch-unread">
+                      <span>
+                        {messageList.length - unreadIndex} unread{" "}
+                        {messageList.length - unreadIndex === 1
+                          ? "message"
+                          : "messages"}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className={`ch-row ${mine ? "mine" : ""}`}>
+                    {!mine && (
+                      <b
+                        className="ch-av"
+                        style={{ background: colorFor(m.author) }}
+                      >
+                        {initial(m.author)}
+                      </b>
+                    )}
+                    <div className="ch-col">
+                      <div className="ch-who">
+                        {mine ? (
+                          <>
+                            <span>{m.ts ? fmtTime(m.ts) : m.time}</span>
+                            <strong>You (Anonymous)</strong>
+                          </>
+                        ) : (
+                          <>
+                            <strong>{m.author}</strong>
+                            <span>{m.ts ? fmtTime(m.ts) : m.time}</span>
+                          </>
+                        )}
+                      </div>
+                      <div className="ch-bubble">{m.message}</div>
+                    </div>
+                  </div>
+                </React.Fragment>
+              );
+            })}
+
+            {typingUser && (
+              <div className="ch-row ch-typing-row">
+                <b
+                  className="ch-av"
+                  style={{ background: colorFor(typingUser) }}
+                >
+                  {initial(typingUser)}
+                </b>
+                <span className="ch-typing">
+                  {typingUser} is typing
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </div>
+            )}
+            <div ref={bottomRef} />
+          </div>
+        </main>
+
+        {/* ================= COMPOSER ================= */}
+        <footer className="ch-composer">
+          <div className="ch-input-wrap">
+            <input
+              type="text"
+              value={currentMessage}
+              placeholder="Say something kind, stranger..."
+              onChange={(e) => {
+                setcurrentMessage(e.target.value);
+
+                // clear previous timer
+                if (typingTimeoutRef.current) {
+                  clearTimeout(typingTimeoutRef.current);
+                }
+
+                socket.emit("typing", roomId);
+
+                typingTimeoutRef.current = setTimeout(() => {
+                  socket.emit("stop_typing", roomId);
+                }, 1000); // just 1 sec after stop typing
+              }}
+              onKeyDown={(e) => e.key === "Enter" && sendMessage()}
+            />
+            <span className="ch-chip ch-chip-r">
+              <Hourglass size={11} /> 2h vanish
+            </span>
+            <button
+              className="ch-send"
+              onClick={sendMessage}
+              aria-label="Send message"
+            >
+              <Send size={16} />
+            </button>
+          </div>
+          <div className="ch-foot">
+            <span>
+              Press <kbd>Enter</kbd> to send
+            </span>
+            <span>
+              Messages auto-destruct in 2h. Ephemeral persona resets every room.
+            </span>
+          </div>
+        </footer>
       </div>
 
-      <div className="chat-footer">
-        <input
-          type="text"
-          value={currentMessage}
-          placeholder="Hey..."
-          onChange={(e) => {
-            setcurrentMessage(e.target.value);
-
-            // clear previous timer
-            if (typingTimeoutRef.current) {
-              clearTimeout(typingTimeoutRef.current);
-            }
-
-            socket.emit("typing", roomId);
-
-            typingTimeoutRef.current = setTimeout(() => {
-              socket.emit("stop_typing", roomId);
-            }, 1000); // just 1 sec after stop typing
-          }}
-          onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-        />
-        <button onClick={sendMessage}>&#9658;</button>
+      <div className="ch-bottom">
+        <span>PROXIMITY-ENCRYPTED • EPHEMERAL STREAM</span>
+        <span>DISAPPEARS ON EXIT</span>
       </div>
     </div>
   );
