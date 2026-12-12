@@ -5,9 +5,6 @@ import {
   SlidersHorizontal,
   Copy,
   WifiOff,
-  ShieldCheck,
-  Timer,
-  EyeOff,
 } from "lucide-react";
 import "./App.css";
 import Chats from "./Components/Chats";
@@ -17,10 +14,6 @@ const socket = io.connect(import.meta.env.VITE_BACKEND_URL);
 const FILTERS = [
   "All nearby",
   "Most alive",
-  "Chill",
-  "Nightlife",
-  "Outdoors",
-  "Culture",
 ];
 const PAGE_SIZE = 6;
 const REFRESH_MS = 30000;
@@ -38,30 +31,13 @@ const ANIMALS = [
   "Gecko",
 ];
 const makeAlias = () =>
-  `${ANIMALS[Math.floor(Math.random() * ANIMALS.length)]} · #${Math.floor(1000 + Math.random() * 9000)}`;
+  ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
 
 /* ---------- small helpers ---------- */
-const timeAgo = (ts) => {
-  if (!ts) return "just now";
-  const mins = Math.floor((Date.now() - ts) / 60000);
-  return mins < 1 ? "just now" : `${mins}m ago`;
-};
-
 const getMeta = (room) => {
   const online = room.online ?? room.users ?? room.userCount ?? null;
   const distance = typeof room.distance === "number" ? room.distance : null;
   const tags = Array.isArray(room.tags) ? room.tags : [];
-  let expires = "Expires in 2h";
-  if (room.expiresAt) {
-    const mins = Math.max(
-      0,
-      Math.round((new Date(room.expiresAt) - Date.now()) / 60000),
-    );
-    expires =
-      mins >= 60
-        ? `Expires in ${Math.round(mins / 60)}h`
-        : `Expires in ${mins}m`;
-  }
   return {
     name: room.name || `Room ${String(room.id).slice(0, 6)}`,
     description:
@@ -69,7 +45,6 @@ const getMeta = (room) => {
     online,
     distance,
     tags,
-    expires,
   };
 };
 
@@ -92,7 +67,6 @@ function App() {
   const [areaName, setAreaName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState(null);
   const [, setTick] = useState(0);
   const [socketLive, setSocketLive] = useState(socket.connected);
   const [filter, setFilter] = useState("All nearby");
@@ -172,7 +146,6 @@ function App() {
       if (!response.ok) throw new Error("Bad response");
       const data = await response.json();
       setRooms(data);
-      setLastUpdated(Date.now());
     } catch (err) {
       console.log("Rooms error:", err);
       setError(true);
@@ -325,26 +298,16 @@ function App() {
                 <span>ANONYMOUS · LOCAL · ALIVE</span>
               </div>
             </div>
-            <div className="hl-nologin">No login · No profile</div>
           </div>
 
           <div className="hl-hero-body">
-            <div className="hl-new">
-              <span className="hl-new-tag">New</span>
-              {userLocation
-                ? `${rooms.length} ${rooms.length === 1 ? "room" : "rooms"} live within 5 km of you`
-                : "Waiting for your location permission..."}
-            </div>
-
             <h1 className="hl-title">
               Find your people.
               <em>Stay anonymous.</em>
             </h1>
 
             <p className="hl-lead">
-              halo drops you into slow, location-based conversations with
-              strangers nearby. No names, no followers — just rooms that burn
-              away after 2 hours.
+              Nearby conversations with strangers. Gone in two hours.
             </p>
 
             <div className="hl-locate">
@@ -353,39 +316,14 @@ function App() {
               </div>
               <div className="hl-locate-text">
                 <strong>Share approximate location to find rooms</strong>
-                <span>
-                  Fuzzy to ~500 m · never your exact pin · off anytime
-                </span>
               </div>
               <button className="hl-cta" onClick={findNearby}>
                 Find Nearby Rooms
               </button>
             </div>
 
-            <div className="hl-trust">
-              <span>
-                <ShieldCheck size={15} /> Ghost alias auto-made
-              </span>
-              <span>
-                <Timer size={15} /> Auto-delete in 2h
-              </span>
-              <span>
-                <EyeOff size={15} /> Nothing stored
-              </span>
-            </div>
           </div>
 
-          <div className="hl-proof">
-            <div className="hl-proof-item">
-              <span className="hl-proof-av">F</span>
-              <p>Lena found her run club</p>
-            </div>
-            <div className="hl-proof-item">
-              <span className="hl-proof-av orange">J</span>
-              <p>Jonas talks films nightly</p>
-            </div>
-            <p className="hl-proof-live">Gespräch Nº 48,210 live</p>
-          </div>
         </div>
 
         {/* ---- right ---- */}
@@ -460,23 +398,8 @@ function App() {
       <section className="hl-discover" ref={roomsRef}>
         <div className="hl-disc-head">
           <div className="hl-disc-left">
-            <div className="hl-pills">
-              <div className="hl-pill dark">
-                <MapPin size={13} /> {areaLabel}
-              </div>
-              <div className="hl-pill light">
-                <i className="hl-dot" /> Radius 5 km
-              </div>
-              <span className="hl-fuzzy">
-                Fuzzy location · updated {timeAgo(lastUpdated)}
-              </span>
-            </div>
             <h2 className="hl-disc-title">Conversations Around You.</h2>
-            <p className="hl-disc-sub">
-              {userLocation
-                ? `${rooms.length} live ${rooms.length === 1 ? "room" : "rooms"} within walking distance — pick one, you are a ghost until you speak.`
-                : "Waiting for your location permission..."}
-            </p>
+            <p className="hl-disc-sub">Choose a nearby room and join the conversation.</p>
           </div>
 
           <div className="hl-identity">
@@ -602,16 +525,17 @@ function App() {
 
                   <p className="hl-card-desc">{m.description}</p>
 
-                  <div className="hl-card-tags">
-                    <div className="hl-tags">
-                      {m.tags.slice(0, 2).map((t) => (
-                        <span className="hl-tag" key={t}>
-                          {t}
-                        </span>
-                      ))}
+                  {m.tags.length > 0 && (
+                    <div className="hl-card-tags">
+                      <div className="hl-tags">
+                        {m.tags.slice(0, 2).map((t) => (
+                          <span className="hl-tag" key={t}>
+                            {t}
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                    <span className="hl-expires">{m.expires}</span>
-                  </div>
+                  )}
 
                   <div className="hl-card-actions">
                     <button

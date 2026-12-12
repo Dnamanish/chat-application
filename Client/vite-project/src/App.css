@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Satisfy&family=Space+Grotesk:wght@400;500;600;700&display=swap");
 
 /* ================= GLOBAL VIEWPORT RESET ================= */
 /* Prevent the Vite starter styles or browser defaults from framing the app. */
@@ -174,7 +174,7 @@ body {
   letter-spacing: -0.04em;
 }
 .hl-lead {
-  margin-top: 26px;
+  margin-top: 576px;
   max-width: 500px;
   font-size: 18px;
   line-height: 1.65;
@@ -1074,5 +1074,473 @@ body {
   .hl-grid,
   .hl-states {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ================= CLEANER DISCOVERY + RESPONSIVE POLISH ================= */
+/* Removed decorative/repeated content is hidden defensively if older markup remains. */
+.hl-nologin,
+.hl-new,
+.hl-trust,
+.hl-proof,
+.hl-pills {
+  display: none !important;
+}
+
+.hl-hero-left {
+  min-width: 0;
+}
+
+.hl-hero-body {
+  padding: 28px 0;
+}
+
+.hl-title {
+  margin-top: 0;
+}
+
+.hl-lead {
+  max-width: 470px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.hl-locate {
+  margin-top: 28px;
+  gap: 13px;
+}
+
+.hl-locate-text span {
+  display: none;
+}
+
+.hl-disc-head {
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.hl-disc-sub {
+  margin-top: 7px;
+}
+
+.hl-card {
+  padding: 15px;
+  border-radius: 11px;
+}
+
+.hl-card-top {
+  gap: 10px;
+}
+
+.hl-avatar {
+  width: 34px;
+  height: 34px;
+}
+
+.hl-card-desc {
+  margin: 10px 0 9px;
+  min-height: 0;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hl-card-tags {
+  min-height: 0;
+  padding-bottom: 10px;
+}
+
+.hl-card-actions {
+  margin-top: 10px;
+}
+
+.hl-join {
+  padding: 10px 12px;
+}
+
+.hl-icon-btn {
+  width: 36px;
+  height: 36px;
+}
+
+@media (max-width: 960px) {
+  .hl-hero-left {
+    min-height: auto;
+    padding-top: 32px;
+    padding-bottom: 34px;
+  }
+
+  .hl-hero-body {
+    margin: 48px 0 20px;
+  }
+
+  .hl-hero-right {
+    min-height: 620px;
+  }
+
+  .hl-disc-head {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .hl-identity {
+    width: 230px;
+  }
+}
+
+@media (max-width: 640px) {
+  .hl-hero-left,
+  .hl-hero-right {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .hl-hero-left {
+    padding-top: 24px;
+    padding-bottom: 28px;
+  }
+
+  .hl-brand {
+    gap: 11px;
+  }
+
+  .hl-brand span {
+    font-size: 9px;
+    letter-spacing: 1.7px;
+  }
+
+  .hl-hero-body {
+    margin: 42px 0 8px;
+    padding: 12px 0;
+  }
+
+  .hl-title {
+    font-size: clamp(42px, 12vw, 58px);
+    line-height: 1.02;
+  }
+
+  .hl-lead {
+    margin-top: 18px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .hl-locate {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 10px;
+    margin-top: 24px;
+    padding: 10px;
+  }
+
+  .hl-locate-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .hl-locate-text {
+    flex-basis: auto;
+  }
+
+  .hl-locate-text strong {
+    font-size: 13px;
+  }
+
+  .hl-cta {
+    grid-column: 1 / -1;
+    width: 100%;
+    padding: 14px 16px;
+    font-size: 14px;
+  }
+
+  .hl-hero-right {
+    min-height: 0;
+    padding-top: 26px;
+    padding-bottom: 28px;
+  }
+
+  .hl-map-label {
+    font-size: 12px;
+  }
+
+  .hl-map-radius {
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+
+  .hl-radar-wrap {
+    padding: 28px 0;
+  }
+
+  .hl-radar {
+    width: min(100%, 390px);
+  }
+
+  .hl-you strong {
+    font-size: 12px;
+  }
+
+  .hl-you span {
+    font-size: 10px;
+  }
+
+  .hl-float {
+    max-width: 46%;
+    font-size: 9px;
+    padding: 6px 7px;
+  }
+
+  .hl-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .hl-stats > div {
+    padding-top: 12px;
+  }
+
+  .hl-stats h4 {
+    font-size: 26px;
+  }
+
+  .hl-stats p {
+    font-size: 10px;
+    line-height: 1.35;
+  }
+
+  .hl-discover {
+    padding: 34px 16px 0;
+  }
+
+  .hl-disc-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+
+  .hl-disc-title {
+    font-size: 30px;
+    line-height: 1.08;
+  }
+
+  .hl-disc-sub {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .hl-identity {
+    width: 100%;
+  }
+
+  .hl-toolbar {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .hl-search {
+    min-width: 0;
+    width: 100%;
+    padding: 11px 10px;
+    font-size: 12px;
+  }
+
+  .hl-sort {
+    padding: 10px 11px;
+    font-size: 12px;
+  }
+
+  .hl-filters {
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .hl-chips {
+    gap: 6px;
+  }
+
+  .hl-chip {
+    padding: 8px 12px;
+    font-size: 11px;
+  }
+
+  .hl-live {
+    font-size: 10px;
+  }
+
+  .hl-grid,
+  .hl-states {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+
+  .hl-card {
+    padding: 14px;
+  }
+
+  .hl-card-desc {
+    font-size: 12px;
+  }
+
+  .hl-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 10px;
+  }
+
+  .hl-pager {
+    align-self: flex-end;
+  }
+}
+
+@media (max-width: 380px) {
+  .hl-toolbar {
+    flex-direction: column;
+  }
+
+  .hl-sort {
+    justify-content: center;
+  }
+
+  .hl-stats p {
+    font-size: 9px;
+  }
+}
+
+/* ================= HERO TYPOGRAPHY REFINEMENT ================= */
+/* Satisfy is a close web-font match for the Intro Script reference. */
+.hl-hero-body {
+  margin: auto 0;
+  padding: 44px 0;
+}
+.hl-title {
+  max-width: 720px;
+  margin: 0;
+  font-family: "Satisfy", cursive;
+  font-size: clamp(58px, 6.2vw, 82px);
+  font-weight: 400;
+  line-height: 1.18;
+  letter-spacing: 0;
+}
+.hl-title em {
+  display: block;
+  margin-top: 2px;
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.hl-lead {
+  max-width: 490px;
+  margin-top: 36px;
+  font-family: "Inter", sans-serif;
+  font-size: 17px;
+  line-height: 1.75;
+  color: #5b5446;
+}
+.hl-locate {
+  max-width: 590px;
+  margin-top: 42px;
+  padding: 12px;
+  gap: 16px;
+}
+.hl-locate-text strong {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.hl-cta {
+  padding: 17px 26px;
+}
+
+@media (max-width: 960px) {
+  .hl-hero-body {
+    margin: 48px 0 20px;
+    padding: 28px 0;
+  }
+  .hl-title {
+    font-size: clamp(58px, 8vw, 76px);
+  }
+  .hl-lead {
+    margin-top: 40px;
+    max-width: 560px;
+  }
+  .hl-locate {
+    margin-top: 36px;
+  }
+}
+
+@media (max-width: 640px) {
+  .hl-hero-body {
+    margin: 38px 0 10px;
+    padding: 18px 0;
+  }
+  .hl-title {
+    font-size: clamp(48px, 13vw, 62px);
+    line-height: 1.2;
+  }
+  .hl-title em {
+    margin-top: 4px;
+  }
+  .hl-lead {
+    max-width: 100%;
+    margin-top: 26px;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .hl-locate {
+    margin-top: 32px;
+    padding: 11px;
+    gap: 10px;
+  }
+  .hl-locate-text strong {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .hl-cta {
+    padding: 14px 16px;
+  }
+}
+
+/* Shorter supporting copy with more separation from the script headline. */
+.hl-lead {
+  max-width: 470px;
+  margin-top: 30px;
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  color: #5b5446;
+}
+
+.hl-locate {
+  margin-top: 38px;
+}
+
+@media (max-width: 960px) {
+  .hl-hero::after {
+    display: none;
+  }
+
+  .hl-lead {
+    margin-top: 44px;
+    max-width: 560px;
+  }
+
+  .hl-locate {
+    margin-top: 30px;
+  }
+}
+
+@media (max-width: 640px) {
+  .hl-lead {
+    margin-top: 20px;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  .hl-locate {
+    margin-top: 26px;
   }
 }

@@ -5,6 +5,7 @@ const cors = require("cors");
 const { Server } = require("socket.io");
 require("dotenv").config();
 const supabase = require("./supabaseClient");
+const { generateBriefing } = require("./aiService");
 
 const PORT = process.env.PORT || 3001;
 
@@ -14,6 +15,48 @@ const server = http.createServer(app);
 
 const roomUsers = {};
 const roomTimers = {};
+
+async function deleteExpiredRooms() {
+  const now = new Date().toISOString();
+
+  const { data: expiredRooms, error } = await supabase
+    .from("rooms")
+    .select("id")
+    .not("empty_expires_at", "is", null)
+    .lte("empty_expires_at", now);
+
+  if (error) {
+    console.log("Failed to fetch expired rooms:", error);
+    return;
+  }
+
+  for (const room of expiredRooms) {
+    const { error: messageError } = await supabase
+      .from("messages")
+      .delete()
+      .eq("room_id", room.id);
+
+    if (messageError) {
+      console.log("Failed to delete messages:", messageError);
+      continue;
+    }
+
+    const { error: roomError } = await supabase
+      .from("rooms")
+      .delete()
+      .eq("id", room.id);
+
+    if (roomError) {
+      console.log("Failed to delete room:", roomError);
+      continue;
+    }
+
+    delete roomUsers[room.id];
+    delete roomTimers[room.id];
+
+    console.log("Expired room deleted:", room.id);
+  }
+}
 
 const io = new Server(server, {
   cors: {
@@ -63,32 +106,86 @@ app.post("/create-room", async (req, res) => {
 io.on("connection", (socket) => {
   console.log(`User Connected : ${socket.id}`);
 
-  socket.on("join_room", ({ roomId, username }) => {
-    // frontend se roomId send krenge and it will be in data variable
+  socket.on("join_room", async ({ roomId, username }) => {
+    // Prevent duplicate counting if this socket joins again
+    if (socket.roomId === roomId) return;
 
-    socket.join(roomId);
-    socket.username = username;
-    socket.room = roomId;
+    // If the socket was already in another room, leave it first
+    if (socket.roomId) {
+      const previousRoom = socket.roomId;
 
-    // room exist or not shit
-    if (!roomUsers[roomId]) {
-      roomUsers[roomId] = 0;
+      socket.leave(previousRoom);
+
+      if (roomUsers[previousRoom]) {
+        roomUsers[previousRoom].delete(socket.id);
+
+        io.to(previousRoom).emit("room_count", roomUsers[previousRoom].size);
+      }
     }
 
-    roomUsers[roomId]++;
+    socket.join(roomId);
 
+    socket.username = username;
+    socket.room = roomId;
+    socket.roomId = roomId;
+
+    if (!roomUsers[roomId]) {
+      roomUsers[roomId] = new Set();
+    }
+
+    roomUsers[roomId].add(socket.id);
+
+    // Cancel room deletion timer
     if (roomTimers[roomId]) {
       clearTimeout(roomTimers[roomId]);
       delete roomTimers[roomId];
-      console.log("Deletion timer cancelled for room:", roomId);
     }
 
-    console.log(`User joined ${roomId}`);
-    console.log("Room users:", roomUsers);
-    console.log(`User with ID : ${socket.id} joined the room : ${roomId}`);
+    const participantCount = roomUsers[roomId].size;
 
-    io.to(roomId).emit("room_count", roomUsers[roomId]);
-    socket.roomId = roomId;
+    console.log(`User joined ${roomId}`);
+    console.log("Room participants:", participantCount);
+
+    io.to(roomId).emit("room_count", participantCount);
+
+    // Ai shit
+    console.log("DEBUG - AI condition reached");
+    console.log("DEBUG - Participant count:", participantCount);
+
+    if (participantCount >= 3) {
+      try {
+        console.log("Generating AI briefing for:", socket.id);
+
+        const { data: messages, error } = await supabase
+          .from("messages")
+          .select("username, text, created_at")
+          .eq("room_id", roomId)
+          .gt("expires_at", new Date().toISOString())
+          .order("created_at", { ascending: false })
+          .limit(15);
+
+        if (error) {
+          throw error;
+        }
+
+        const recentMessages = (messages || []).reverse();
+
+        const briefing = await generateBriefing(recentMessages);
+
+        // Send only to the newly joined participant
+        if (socket.connected && socket.roomId === roomId) {
+          socket.emit("ai_briefing", { briefing });
+        }
+      } catch (error) {
+        console.error("AI briefing failed:", error.message);
+
+        if (socket.connected) {
+          socket.emit("ai_briefing_error", {
+            message: "AI briefing is temporarily unavailable.",
+          });
+        }
+      }
+    }
   });
 
   // typing indicator
@@ -126,12 +223,14 @@ io.on("connection", (socket) => {
   });
 
   socket.on("disconnect", () => {
-    const room = socket.room;
+    const room = socket.roomId;
 
     if (room && roomUsers[room]) {
-      roomUsers[room]--;
+      roomUsers[room].delete(socket.id);
 
-      if (roomUsers[room] <= 0) {
+      const participantCount = roomUsers[room].size;
+
+      if (participantCount === 0) {
         console.log("Room empty. Starting deletion timer:", room);
 
         roomTimers[room] = setTimeout(
@@ -170,7 +269,7 @@ io.on("connection", (socket) => {
           60 * 60 * 1000,
         );
       } else {
-        io.to(room).emit("room_count", roomUsers[room]);
+        io.to(room).emit("room_count", participantCount);
       }
     }
 
@@ -206,6 +305,10 @@ app.post("/rooms", async (req, res) => {
 
   res.json(nearbyRooms);
 });
+
+deleteExpiredRooms();
+
+setInterval(deleteExpiredRooms, 60 * 1000);
 
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
