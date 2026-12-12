@@ -109,28 +109,6 @@ Built as a full-stack project to demonstrate real-time communication, geolocatio
 8. When a third or later participant joins, Gemini generates a private conversation briefing.
 9. Messages automatically expire after 2 hours.
 
-## 🔐 Environment Variables
-
-Create environment files for the frontend and backend.
-
-**Frontend (`Client/vite-project/.env`)**
-
-```env
-VITE_BACKEND_URL=http://localhost:3001
-```
-
-**Backend (`Server/.env`)**
-
-```env
-PORT=3001
-SUPABASE_URL=your_supabase_url
-SUPABASE_KEY=your_supabase_key
-GEMINI_API_KEY=your_gemini_api_key
-```
-
-Use your deployed backend URL for `VITE_BACKEND_URL` in the production frontend environment.
-
-**Note:** Never commit `.env` files or expose API keys in frontend code.
 
 ## 💻 Running Locally
 
